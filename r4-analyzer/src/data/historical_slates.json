@@ -1,0 +1,140 @@
+[
+  {
+    "tournament": "AT&T Pebble Beach Pro-Am",
+    "course": "Pebble Beach Golf Links",
+    "date": "2025-02-09",
+    "contest_type": "150-max",
+    "leader_gap": 2,
+    "cluster_score": 5,
+    "top10_count": 11,
+    "top20_count": 19,
+    "weather_notes": "PM winds 20mph gusts, rain after 1pm - mild weather split",
+    "strategy_notes": "Weather-adjusted rules: min 1 max 3 LB, max 2 top 6, max 2 T52+, min 2 early+good position. Overplayed weather - blocked all top 5 winners.",
+    "slate_type": "moderate",
+    "avg_r4_score": -2.27,
+    "under_par_pct": 0.74,
+    "big_rounds": 16,
+    "sg_predictors": {
+      "sg_t2g_corr_dk": 0.414,
+      "sg_bs_corr_dk": 0.386,
+      "sg_putt_corr_dk": -0.031,
+      "sg_app_corr_dk": 0.266,
+      "sg_ott_corr_dk": 0.291,
+      "gir_corr_dk": 0.421,
+      "r3_pos_corr_dk": -0.33
+    },
+    "sg_persistence": {
+      "sg_total": 0.184,
+      "sg_putt": -0.056,
+      "sg_app": 0.122,
+      "sg_ott": 0.334,
+      "sg_bs": 0.283,
+      "sg_t2g": 0.283
+    },
+    "projection_accuracy": {
+      "user": { "mae": 12.43, "corr": 0.307 },
+      "etr": { "mae": 11.96, "corr": 0.466 },
+      "dg": { "mae": 10.65, "corr": 0.416 }
+    },
+    "winning_construction_avg": {
+      "lb_count": 3.9,
+      "top6_count": 1.5,
+      "sum_ownership": 118.3
+    },
+    "key_findings": [
+      "Scheffler (T22, 15.3% owned, 84.6 DK) was the slate-defining play",
+      "Morikawa was in 9/10 winning lineups at 51.3% owned (mega-chalk that delivered)",
+      "Weather split was mild - early/mid/late all produced big rounds",
+      "Rules blocked all top 5 winners in $555 and 8/10 in 150-max"
+    ]
+  },
+  {
+    "tournament": "Genesis Invitational",
+    "course": "Riviera Country Club",
+    "date": "2025-02-16",
+    "contest_type": "150-max",
+    "leader_gap": 6,
+    "cluster_score": 11,
+    "top10_count": 10,
+    "top20_count": 22,
+    "weather_notes": "No weather factor",
+    "strategy_notes": "Standard rules: min 2 max 4 LB, min 3 of T20, max 1 T40+, max 4 of top 6 projected ownership.",
+    "slate_type": "moderate",
+    "avg_r4_score": -2.59,
+    "under_par_pct": 0.76,
+    "big_rounds": 13,
+    "sg_predictors": {
+      "sg_t2g_corr_dk": 0.172,
+      "sg_bs_corr_dk": 0.119,
+      "sg_putt_corr_dk": 0.121,
+      "sg_app_corr_dk": -0.026,
+      "sg_ott_corr_dk": 0.268,
+      "gir_corr_dk": 0.137,
+      "r3_pos_corr_dk": -0.25
+    },
+    "sg_persistence": {
+      "sg_total": 0.04,
+      "sg_putt": -0.112,
+      "sg_app": 0.111,
+      "sg_ott": 0.141,
+      "sg_bs": 0.171,
+      "sg_t2g": 0.296
+    },
+    "projection_accuracy": {
+      "user": { "mae": 10.7, "corr": 0.31 },
+      "etr": { "mae": 11.4, "corr": 0.333 },
+      "dg": { "mae": 10.2, "corr": 0.357 }
+    },
+    "winning_construction_avg": {
+      "lb_count": 3.2,
+      "top6_count": 1.3,
+      "sum_ownership": 107.0
+    },
+    "key_findings": [
+      "Adam Scott (T9, 14% owned, 74.5 DK, -8 R4) was in 8/10 winning lineups",
+      "Bridgeman (47.3% leader) collapsed to +1 R4 - biggest chalk bust",
+      "Aaron Rai (33.5% owned) scored 13.45 DK - second biggest bust",
+      "Rules allowed 6/10 top lineups - framework worked well for this slate type",
+      "6-shot leader gap enabled more leverage-friendly constructions"
+    ]
+  },
+  {
+    "tournament": "Arnold Palmer Invitational",
+    "course": "Bay Hill Club & Lodge",
+    "date": "2025-03-02",
+    "contest_type": "single-entry-555",
+    "leader_gap": 1,
+    "cluster_score": 7,
+    "top10_count": 11,
+    "top20_count": 26,
+    "weather_notes": "No weather factor",
+    "strategy_notes": "Rules: max 3 over 30% projected ownership. Tight leaderboard with 1-shot leader gap and 26 players T20+.",
+    "slate_type": "moderate",
+    "sg_predictors": {
+      "sg_t2g_corr_dk": 0.184,
+      "sg_bs_corr_dk": 0.085,
+      "sg_putt_corr_dk": 0.189,
+      "sg_app_corr_dk": 0.282,
+      "sg_ott_corr_dk": -0.18,
+      "r3_pos_corr_dk": -0.245
+    },
+    "projection_accuracy": {
+      "user": { "mae": 9.6, "corr": 0.147 },
+      "etr": { "mae": 10.6, "corr": 0.175 },
+      "dg": { "mae": 8.8, "corr": 0.208 }
+    },
+    "winning_construction_avg": {
+      "lb_count": 4.6,
+      "sum_ownership": 164.0
+    },
+    "key_findings": [
+      "Chalk-heavy winning slate: top lineups had 4-6 LB guys at massive ownership",
+      "Tight 1-shot leader gap favored leaderboard loading over leverage",
+      "Straka (51.9% owned) and Gotterup (32.0% owned) were the big chalk busts",
+      "Theegala (+3 R3, 13.2% owned, T15) and Greyserman (T44, 0.5% owned) were separators",
+      "Over-par R3 players averaged higher R4 DK than under-par R3 players (mean reversion)",
+      "All projection sources had worst accuracy of the 3 slates - high variance slate",
+      "SG Approach was strongest predictor (0.282), putting was unusually positive (0.189)"
+    ]
+  }
+]
