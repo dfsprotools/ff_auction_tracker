@@ -42,10 +42,12 @@ export default function SettingsPage() {
           API keys are configured via environment variables in your <code className="text-[#4ade80] bg-[#0a0b0d] px-1 rounded">.env.local</code> file:
         </p>
         <div className="bg-[#0a0b0d] rounded p-4 font-mono text-sm space-y-1">
-          <div><span className="text-[#64748b]"># Supabase</span></div>
-          <div><span className="text-[#fb923c]">NEXT_PUBLIC_SUPABASE_URL</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your_url</span></div>
-          <div><span className="text-[#fb923c]">NEXT_PUBLIC_SUPABASE_ANON_KEY</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your_key</span></div>
-          <div><span className="text-[#fb923c]">SUPABASE_SERVICE_ROLE_KEY</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your_key</span></div>
+          <div><span className="text-[#64748b]"># MySQL (Hostinger)</span></div>
+          <div><span className="text-[#fb923c]">MYSQL_HOST</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your-host.hostinger.com</span></div>
+          <div><span className="text-[#fb923c]">MYSQL_PORT</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">3306</span></div>
+          <div><span className="text-[#fb923c]">MYSQL_USER</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your_user</span></div>
+          <div><span className="text-[#fb923c]">MYSQL_PASSWORD</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your_password</span></div>
+          <div><span className="text-[#fb923c]">MYSQL_DATABASE</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">r4_showdown</span></div>
           <div className="pt-2"><span className="text-[#64748b]"># DataGolf</span></div>
           <div><span className="text-[#fb923c]">DATAGOLF_API_KEY</span><span className="text-[#64748b]">=</span><span className="text-[#4ade80]">your_key</span></div>
           <div className="pt-2"><span className="text-[#64748b]"># Anthropic (future)</span></div>

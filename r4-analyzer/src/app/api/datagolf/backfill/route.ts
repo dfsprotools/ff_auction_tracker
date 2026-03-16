@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRoundData, getHistoricalDFSData, getHistoricalEventData } from '@/lib/datagolf';
-import { supabaseAdmin } from '@/lib/supabase';
+import { getRoundData, getHistoricalDFSData } from '@/lib/datagolf';
+import { query, execute, uuid } from '@/lib/db';
+import { RowDataPacket } from 'mysql2/promise';
 
 interface RoundRow {
   player_name: string;
@@ -22,11 +23,6 @@ interface RoundRow {
   start_time: string | null;
 }
 
-/**
- * POST /api/datagolf/backfill
- * Body: { event_id, year, slate_id }
- * Pulls all data from DataGolf for a given event and enriches the slate_players table
- */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -42,22 +38,19 @@ export async function POST(request: NextRequest) {
     // Fetch round data from DataGolf
     const roundData = (await getRoundData(event_id, year)) as RoundRow[];
 
-    // Separate R3 and R4 data
     const r3Data = roundData.filter((r) => r.round_num === 3);
     const r4Data = roundData.filter((r) => r.round_num === 4);
 
-    // Compute R3 positions: sum scores for rounds 1-3, rank players
+    // Compute R3 positions
     const r123Data = roundData.filter((r) => r.round_num <= 3);
     const playerScores = new Map<string, { total: number; dg_id: number }>();
     for (const row of r123Data) {
-      const name = row.player_name;
-      const existing = playerScores.get(name) || { total: 0, dg_id: row.dg_id };
+      const existing = playerScores.get(row.player_name) || { total: 0, dg_id: row.dg_id };
       existing.total += row.round_score - (row.course_par || 72);
       existing.dg_id = row.dg_id;
-      playerScores.set(name, existing);
+      playerScores.set(row.player_name, existing);
     }
 
-    // Only include players who played R4
     const r4Players = new Set(r4Data.map((r) => r.player_name));
     const scoredPlayers = [...playerScores.entries()]
       .filter(([name]) => r4Players.has(name))
@@ -70,23 +63,16 @@ export async function POST(request: NextRequest) {
       if (i > 0 && scoredPlayers[i][1].total > scoredPlayers[i - 1][1].total) {
         rank = i + 1;
       }
-      // Count ties at this score
       const tiedCount = scoredPlayers.filter(([, s]) => s.total === scoredPlayers[i][1].total).length;
       const posStr = tiedCount > 1 ? `T${rank}` : `${rank}`;
       positionMap.set(scoredPlayers[i][0], { pos: posStr, posNum: rank });
     }
 
-    // Build R3 SG lookup
+    // Build R3/R4 SG lookups
     const r3SGMap = new Map<string, RoundRow>();
-    for (const row of r3Data) {
-      r3SGMap.set(row.player_name, row);
-    }
-
-    // Build R4 SG lookup
+    for (const row of r3Data) r3SGMap.set(row.player_name, row);
     const r4SGMap = new Map<string, RoundRow>();
-    for (const row of r4Data) {
-      r4SGMap.set(row.player_name, row);
-    }
+    for (const row of r4Data) r4SGMap.set(row.player_name, row);
 
     // Build all-rounds data
     const allRoundsMap = new Map<string, Record<string, unknown>[]>();
@@ -95,34 +81,25 @@ export async function POST(request: NextRequest) {
       allRoundsMap.get(row.player_name)!.push(row as unknown as Record<string, unknown>);
     }
 
-    // Try to get DFS data too
+    // Try DFS data
     let dfsMap = new Map<string, { dk_salary: number; dk_points: number }>();
     try {
       const dfsData = (await getHistoricalDFSData(event_id, year)) as {
-        player_name: string;
-        salary: number;
-        fantasy_points: number;
+        player_name: string; salary: number; fantasy_points: number;
       }[];
       for (const row of dfsData) {
-        dfsMap.set(row.player_name, {
-          dk_salary: row.salary,
-          dk_points: row.fantasy_points,
-        });
+        dfsMap.set(row.player_name, { dk_salary: row.salary, dk_points: row.fantasy_points });
       }
-    } catch {
-      // DFS data may not be available for all events
-    }
+    } catch { /* DFS data may not be available */ }
 
     // Get existing players for this slate
-    const { data: existingPlayers } = await supabaseAdmin
-      .from('slate_players')
-      .select('player_name')
-      .eq('slate_id', slate_id);
+    const existingPlayers = await query<RowDataPacket[]>(
+      'SELECT player_name FROM slate_players WHERE slate_id = ?',
+      [slate_id]
+    );
+    const existingNames = new Set(existingPlayers.map((p) => p.player_name));
 
-    const existingNames = new Set((existingPlayers ?? []).map((p: { player_name: string }) => p.player_name));
-
-    // Build upsert data
-    const upsertData = [];
+    let updatedCount = 0;
     for (const [name, scoreData] of playerScores) {
       if (!r4Players.has(name)) continue;
 
@@ -132,70 +109,62 @@ export async function POST(request: NextRequest) {
       const dfs = dfsMap.get(name);
       const r4ScoreVsPar = r4 ? r4.round_score - (r4.course_par || 72) : null;
 
-      const playerData: Record<string, unknown> = {
-        slate_id,
-        player_name: name,
-        dg_id: scoreData.dg_id,
-        r3_position: pos?.pos,
-        r3_position_num: pos?.posNum,
-        r3_score: scoreData.total,
-        r3_sg_total: r3?.sg_total,
-        r3_sg_putt: r3?.sg_putt,
-        r3_sg_arg: r3?.sg_arg,
-        r3_sg_app: r3?.sg_app,
-        r3_sg_ott: r3?.sg_ott,
-        r3_sg_t2g: r3?.sg_t2g,
-        r3_gir: r3?.gir,
-        r3_accuracy: r3?.driving_acc,
-        r3_distance: r3?.driving_dist,
-        r4_score: r4ScoreVsPar,
-        r4_sg_total: r4?.sg_total,
-        r4_sg_putt: r4?.sg_putt,
-        r4_sg_app: r4?.sg_app,
-        r4_sg_ott: r4?.sg_ott,
-        r4_sg_t2g: r4?.sg_t2g,
-        r4_final_position: r4?.fin_text,
-        all_rounds: allRoundsMap.get(name) || [],
-      };
-
-      // Add DFS data if available
-      if (dfs) {
-        playerData.dk_salary = dfs.dk_salary;
-        // Only set if not already set from DK contest CSV
-        if (!existingNames.has(name)) {
-          playerData.actual_dk_points = dfs.dk_points;
-        }
+      if (existingNames.has(name)) {
+        // UPDATE existing player
+        await execute(
+          `UPDATE slate_players SET
+            dg_id = ?, r3_position = ?, r3_position_num = ?, r3_score = ?,
+            r3_sg_total = ?, r3_sg_putt = ?, r3_sg_arg = ?, r3_sg_app = ?,
+            r3_sg_ott = ?, r3_sg_t2g = ?, r3_gir = ?, r3_accuracy = ?, r3_distance = ?,
+            r4_score = ?, r4_sg_total = ?, r4_sg_putt = ?, r4_sg_app = ?,
+            r4_sg_ott = ?, r4_sg_t2g = ?, r4_final_position = ?,
+            all_rounds = ?
+           WHERE slate_id = ? AND player_name = ?`,
+          [
+            scoreData.dg_id, pos?.pos, pos?.posNum, scoreData.total,
+            r3?.sg_total, r3?.sg_putt, r3?.sg_arg, r3?.sg_app,
+            r3?.sg_ott, r3?.sg_t2g, r3?.gir, r3?.driving_acc, r3?.driving_dist,
+            r4ScoreVsPar, r4?.sg_total, r4?.sg_putt, r4?.sg_app,
+            r4?.sg_ott, r4?.sg_t2g, r4?.fin_text,
+            JSON.stringify(allRoundsMap.get(name) || []),
+            slate_id, name,
+          ]
+        );
+      } else {
+        // INSERT new player
+        const playerId = uuid();
+        await execute(
+          `INSERT INTO slate_players (id, slate_id, player_name, dg_id,
+            r3_position, r3_position_num, r3_score,
+            r3_sg_total, r3_sg_putt, r3_sg_arg, r3_sg_app, r3_sg_ott, r3_sg_t2g,
+            r3_gir, r3_accuracy, r3_distance,
+            r4_score, r4_sg_total, r4_sg_putt, r4_sg_app, r4_sg_ott, r4_sg_t2g,
+            r4_final_position, dk_salary, actual_dk_points, all_rounds)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            playerId, slate_id, name, scoreData.dg_id,
+            pos?.pos, pos?.posNum, scoreData.total,
+            r3?.sg_total, r3?.sg_putt, r3?.sg_arg, r3?.sg_app, r3?.sg_ott, r3?.sg_t2g,
+            r3?.gir, r3?.driving_acc, r3?.driving_dist,
+            r4ScoreVsPar, r4?.sg_total, r4?.sg_putt, r4?.sg_app, r4?.sg_ott, r4?.sg_t2g,
+            r4?.fin_text, dfs?.dk_salary || null, dfs?.dk_points || null,
+            JSON.stringify(allRoundsMap.get(name) || []),
+          ]
+        );
       }
-
-      upsertData.push(playerData);
-    }
-
-    // Upsert players
-    if (upsertData.length > 0) {
-      const { error } = await supabaseAdmin
-        .from('slate_players')
-        .upsert(upsertData, { onConflict: 'slate_id,player_name' });
-
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
-      }
+      updatedCount++;
     }
 
     // Compute leader gap
-    const positions = [...positionMap.values()].sort((a, b) => a.posNum - b.posNum);
-    const leaderGap = positions.length >= 2
-      ? scoredPlayers[1]?.[1].total - scoredPlayers[0]?.[1].total
+    const leaderGap = scoredPlayers.length >= 2
+      ? scoredPlayers[1][1].total - scoredPlayers[0][1].total
       : 0;
 
-    // Update slate with leader gap
-    await supabaseAdmin
-      .from('slates')
-      .update({ leader_gap: leaderGap })
-      .eq('id', slate_id);
+    await execute('UPDATE slates SET leader_gap = ? WHERE id = ?', [leaderGap, slate_id]);
 
     return NextResponse.json({
       success: true,
-      players_updated: upsertData.length,
+      players_updated: updatedCount,
       leader_gap: leaderGap,
     });
   } catch (error) {

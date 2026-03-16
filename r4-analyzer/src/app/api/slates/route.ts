@@ -1,19 +1,17 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { query, isDBConfigured } from '@/lib/db';
+import { RowDataPacket } from 'mysql2/promise';
 
-// GET /api/slates - List all slates
 export async function GET() {
+  if (!isDBConfigured()) {
+    return NextResponse.json([]);
+  }
+
   try {
-    const { data, error } = await supabaseAdmin
-      .from('slates')
-      .select('*')
-      .order('date', { ascending: false });
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json(data);
+    const rows = await query<RowDataPacket[]>(
+      'SELECT * FROM slates ORDER BY date DESC'
+    );
+    return NextResponse.json(rows);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });

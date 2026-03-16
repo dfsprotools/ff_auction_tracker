@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { query, execute } from '@/lib/db';
+import { RowDataPacket } from 'mysql2/promise';
 
-// GET /api/slates/[id] - Get full slate detail with players, lineups, and analysis
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -9,30 +9,47 @@ export async function GET(
   try {
     const { id } = await params;
 
-    // Fetch slate, players, lineups, and analysis in parallel
-    const [slateRes, playersRes, lineupsRes, analysisRes] = await Promise.all([
-      supabaseAdmin.from('slates').select('*').eq('id', id).single(),
-      supabaseAdmin.from('slate_players').select('*').eq('slate_id', id).order('r3_position_num', { ascending: true }),
-      supabaseAdmin.from('slate_lineups').select('*').eq('slate_id', id).order('rank', { ascending: true }),
-      supabaseAdmin.from('slate_analysis').select('*').eq('slate_id', id),
+    const [slateRows, playerRows, lineupRows, analysisRows] = await Promise.all([
+      query<RowDataPacket[]>('SELECT * FROM slates WHERE id = ?', [id]),
+      query<RowDataPacket[]>(
+        'SELECT * FROM slate_players WHERE slate_id = ? ORDER BY r3_position_num ASC',
+        [id]
+      ),
+      query<RowDataPacket[]>(
+        'SELECT * FROM slate_lineups WHERE slate_id = ? ORDER BY `rank` ASC',
+        [id]
+      ),
+      query<RowDataPacket[]>(
+        'SELECT * FROM slate_analysis WHERE slate_id = ?',
+        [id]
+      ),
     ]);
 
-    if (slateRes.error) {
-      return NextResponse.json({ error: slateRes.error.message }, { status: 404 });
+    if (slateRows.length === 0) {
+      return NextResponse.json({ error: 'Slate not found' }, { status: 404 });
     }
+
+    // Parse JSON fields in lineups (players stored as JSON in MySQL)
+    const lineups = lineupRows.map((lu) => ({
+      ...lu,
+      players: typeof lu.players === 'string' ? JSON.parse(lu.players) : lu.players ?? [],
+    }));
 
     // Convert analysis array to keyed object
     const analysisMap: Record<string, unknown> = {};
-    for (const a of analysisRes.data ?? []) {
+    for (const a of analysisRows) {
       if (a.analysis_type) {
-        analysisMap[a.analysis_type] = a.analysis_json;
+        const json = typeof a.analysis_json === 'string'
+          ? JSON.parse(a.analysis_json)
+          : a.analysis_json;
+        analysisMap[a.analysis_type] = json;
       }
     }
 
     return NextResponse.json({
-      slate: slateRes.data,
-      players: playersRes.data ?? [],
-      lineups: lineupsRes.data ?? [],
+      slate: slateRows[0],
+      players: playerRows,
+      lineups,
       analysis: analysisMap,
     });
   } catch (error) {
@@ -41,23 +58,13 @@ export async function GET(
   }
 }
 
-// DELETE /api/slates/[id] - Delete a slate
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-
-    const { error } = await supabaseAdmin
-      .from('slates')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
+    await execute('DELETE FROM slates WHERE id = ?', [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
